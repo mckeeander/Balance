@@ -2,20 +2,19 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Balance</title>
+<link rel="stylesheet" href="theme.css">
 <style>
-  .chips a, .chips span { display: inline-block; border: 1px solid #000; border-radius: 12px; padding: 4px 10px; margin: 0 4px 4px 0; text-decoration: none; color: #000; }
-  .chips span { background: #000; color: #fff; }
   .zones { display: flex; gap: 8px; }
-  .zone { flex: 1; min-height: 120px; border: 1px solid #000; padding: 4px; }
-  #pool { min-height: 60px; border: 1px dashed #000; padding: 4px; margin-bottom: 8px; }
-  .item { border: 1px solid #000; padding: 6px; margin: 4px 0; background: #fff; touch-action: none; user-select: none; cursor: grab; }
+  .zone { flex: 1; min-height: 120px; border: 1px solid var(--line); padding: 4px; }
+  #pool { min-height: 60px; border: 1px dashed var(--line); padding: 4px; margin-bottom: 8px; }
+  .item { border: 1px solid var(--line); padding: 6px; margin: 4px 0; background: var(--card); touch-action: none; user-select: none; cursor: grab; }
   .item.dragging { position: fixed; z-index: 10; pointer-events: none; }
 </style>
 </head>
 <body>
-<nav class="chips"><span>Balance</span><a href="rank.html">Rank It</a><a href="rank-rounds.html">Rank It Rounds</a><a href="rank-rounds-2.html">Rank It Rounds 2</a></nav>
+<nav class="chips"><span>Balance</span><a href="rank.html">Rank It</a><a href="rank-rounds.html">Rank It Rounds</a><a href="rank-rounds-2.html">Rank It Rounds 2</a><button onclick="location.replace(location.pathname + '?v=' + Date.now())">↻ Refresh</button></nav>
 <h1>Balance</h1>
 <p>Drag every item to the left or right. Try to make the two totals as equal as possible.</p>
 

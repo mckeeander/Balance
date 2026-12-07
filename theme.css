@@ -1,0 +1,35 @@
+:root {
+  --bg: #0b1a33;
+  --card: #13284d;
+  --text: #dce6f5;
+  --line: #4d6fa3;
+  --accent: #8fb3ea;
+}
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, sans-serif;
+  margin: 0;
+  padding: calc(env(safe-area-inset-top) + 40px) 16px 24px;
+}
+button {
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 6px 12px;
+  font: inherit;
+}
+button:disabled { opacity: 0.5; }
+.chips a, .chips span, .chips button {
+  display: inline-block;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 4px 10px;
+  margin: 0 4px 6px 0;
+  text-decoration: none;
+  color: var(--text);
+  background: transparent;
+  font-size: 14px;
+}
+.chips span { background: var(--accent); color: var(--bg); border-color: var(--accent); }

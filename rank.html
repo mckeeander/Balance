@@ -2,20 +2,19 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Rank It</title>
+<link rel="stylesheet" href="theme.css">
 <style>
-  .chips a, .chips span { display: inline-block; border: 1px solid #000; border-radius: 12px; padding: 4px 10px; margin: 0 4px 4px 0; text-decoration: none; color: #000; }
-  .chips span { background: #000; color: #fff; }
-  #list { border: 1px solid #000; padding: 4px; }
-  .item, .placeholder { border: 1px solid #000; padding: 8px; margin: 4px 0; }
-  .item { background: #fff; touch-action: none; user-select: none; cursor: grab; }
+  #list { border: 1px solid var(--line); padding: 4px; }
+  .item, .placeholder { border: 1px solid var(--line); padding: 8px; margin: 4px 0; }
+  .item { background: var(--card); touch-action: none; user-select: none; cursor: grab; }
   .item.dragging { position: fixed; z-index: 10; pointer-events: none; }
   .placeholder { border-style: dashed; }
 </style>
 </head>
 <body>
-<nav class="chips"><a href="index.html">Balance</a><span>Rank It</span><a href="rank-rounds.html">Rank It Rounds</a><a href="rank-rounds-2.html">Rank It Rounds 2</a></nav>
+<nav class="chips"><a href="index.html">Balance</a><span>Rank It</span><a href="rank-rounds.html">Rank It Rounds</a><a href="rank-rounds-2.html">Rank It Rounds 2</a><button onclick="location.replace(location.pathname + '?v=' + Date.now())">↻ Refresh</button></nav>
 <h1>Rank It</h1>
 <p>Drag to put these in order by their number, highest at the top.</p>
 
