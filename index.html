@@ -3,121 +3,716 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Balance</title>
-<link rel="stylesheet" href="theme.css">
+<meta name="theme-color" content="#070f1f">
+<title>Human Sort</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
-  .zones { display: flex; gap: 8px; }
-  .zone { flex: 1; min-height: 120px; border: 1px solid var(--line); padding: 4px; }
-  #pool { min-height: 60px; border: 1px dashed var(--line); padding: 4px; margin-bottom: 8px; }
-  .item { border: 1px solid var(--line); padding: 6px; margin: 4px 0; background: var(--card); touch-action: none; user-select: none; cursor: grab; }
-  .item.dragging { position: fixed; z-index: 10; pointer-events: none; }
+:root {
+  --bg: #070f1f;
+  --panel: #0f1f3a;
+  --panel2: #142a4d;
+  --line: #24406b;
+  --text: #e3ecfa;
+  --muted: #7f95b8;
+  --accent: #5eead4;
+  --accent2: #7c9cff;
+  --good: #4ade80;
+  --warn: #fbbf24;
+  --bad: #f87171;
+  --kw: #c792ea;
+  --str: #c3e88d;
+  --num: #f78c6c;
+  --slot: 72px;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; }
+body {
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse at 50% -10%, rgba(124,156,255,0.22), transparent 60%),
+    linear-gradient(rgba(36,64,107,0.18) 1px, transparent 1px) 0 0 / 100% 28px,
+    var(--bg);
+  color: var(--text);
+  font-family: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  font-size: 14px;
+  padding: calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 24px);
+  overflow-x: hidden;
+}
+.wrap { max-width: 520px; margin: 0 auto; }
+button { font: inherit; color: inherit; cursor: pointer; }
+.kw { color: var(--kw); }
+.str { color: var(--str); }
+.num { color: var(--num); }
+.comment { color: var(--muted); }
+
+/* header */
+.bar { display: flex; align-items: center; justify-content: space-between; padding: 10px 0 14px; border-bottom: 1px solid var(--line); }
+.logo { font-weight: 800; font-size: 20px; letter-spacing: -0.5px; white-space: nowrap; }
+.logo .caret { color: var(--accent); animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.actions { display: flex; gap: 6px; }
+.icon {
+  width: 38px; height: 38px; border-radius: 10px;
+  background: var(--panel); border: 1px solid var(--line);
+  display: grid; place-items: center; font-size: 17px; transition: transform .15s, border-color .15s;
+}
+.icon:active { transform: scale(.92); }
+.icon:hover { border-color: var(--accent2); }
+#refreshBtn.spin span { display: inline-block; animation: spin .6s ease; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* meta + progress */
+.meta { display: flex; justify-content: space-between; margin: 16px 0 10px; color: var(--muted); }
+.meta b { color: var(--text); }
+.passes { display: flex; gap: 6px; margin-bottom: 14px; }
+.passes div { flex: 1; height: 6px; border-radius: 3px; background: var(--panel2); overflow: hidden; position: relative; }
+.passes div::after { content: ""; position: absolute; inset: 0; transform: scaleX(0); transform-origin: left; background: var(--accent2); transition: transform .5s ease; }
+.passes div.on::after { transform: scaleX(1); }
+.passes div.good::after { background: var(--good); transform: scaleX(1); }
+.passes div.mid::after { background: var(--warn); transform: scaleX(1); }
+.passes div.low::after { background: var(--bad); transform: scaleX(1); }
+
+.hint { margin: 0 0 8px; min-height: 20px; }
+.code-line { margin: 6px 0; font-size: 15px; }
+
+/* board */
+.board { position: relative; margin: 8px 0 8px 14px; transition: height .3s; }
+.card {
+  position: absolute; left: 0; right: 0; top: 0; height: 64px;
+  transition: transform .28s cubic-bezier(.2,.8,.2,1);
+  touch-action: none; user-select: none; -webkit-user-select: none;
+  will-change: transform;
+}
+.board.slow .card { transition: transform .9s cubic-bezier(.65,0,.35,1); }
+.card.dragging { transition: none; z-index: 20; }
+.inner {
+  position: relative; height: 100%; overflow: hidden;
+  display: flex; align-items: center; gap: 10px; padding: 0 12px;
+  background: linear-gradient(180deg, var(--panel2), var(--panel));
+  border: 1px solid var(--line); border-radius: 12px;
+  cursor: grab; transition: transform .2s, box-shadow .2s, border-color .3s, background .3s;
+  animation: enter .5s cubic-bezier(.2,.9,.3,1.3) backwards;
+  animation-delay: calc(var(--i) * 80ms);
+}
+@keyframes enter { from { opacity: 0; transform: translateX(-28px) scale(.96); } }
+.card.dragging .inner { transform: scale(1.04) rotate(-1deg); box-shadow: 0 14px 30px rgba(0,0,0,.5), 0 0 0 2px var(--accent); cursor: grabbing; }
+.card.selected .inner { box-shadow: 0 0 0 2px var(--accent2), 0 0 18px rgba(124,156,255,.4); }
+.locked .inner { cursor: default; }
+.idx { color: var(--num); font-weight: 600; min-width: 28px; position: relative; z-index: 1; }
+.name { flex: 1; color: var(--str); line-height: 1.3; font-size: 13px; position: relative; z-index: 1;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.val { font-weight: 800; font-size: 18px; color: var(--text); opacity: 0; transform: translateY(8px); transition: .3s; position: relative; z-index: 1; min-width: 0; text-align: right; }
+.reveal .val { opacity: 1; transform: none; }
+.fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: linear-gradient(90deg, rgba(124,156,255,.28), rgba(94,234,212,.18)); transition: width .7s cubic-bezier(.2,.8,.2,1); }
+.badge { position: absolute; right: 8px; top: 4px; font-size: 10px; color: var(--muted); opacity: 0; transition: opacity .4s; z-index: 1; }
+.card.was .badge { opacity: 1; }
+.card.c0 .inner { border-color: var(--good); background: linear-gradient(180deg, rgba(74,222,128,.16), var(--panel)); }
+.card.c1 .inner { border-color: var(--warn); background: linear-gradient(180deg, rgba(251,191,36,.14), var(--panel)); }
+.card.c2 .inner { border-color: var(--bad); background: linear-gradient(180deg, rgba(248,113,113,.14), var(--panel)); }
+.shake .inner { animation: shake .45s; }
+@keyframes shake { 20%,60% { transform: translateX(-6px); } 40%,80% { transform: translateX(6px); } }
+.pulse .inner { animation: pulse .6s; }
+@keyframes pulse { 40% { transform: scale(1.04); box-shadow: 0 0 24px rgba(74,222,128,.6); } }
+
+.cmp {
+  position: absolute; left: -14px; width: 26px; height: 26px; border-radius: 50%;
+  display: grid; place-items: center; font-weight: 800; font-size: 14px; z-index: 10;
+  background: var(--bg); border: 2px solid; animation: pop .35s cubic-bezier(.2,.9,.3,1.6) backwards;
+  transition: opacity .4s;
+}
+.cmp.good { color: var(--good); border-color: var(--good); }
+.cmp.bad { color: var(--bad); border-color: var(--bad); }
+@keyframes pop { from { transform: scale(0); } }
+.scan { position: absolute; left: -6px; right: -6px; height: 140px; border-radius: 16px; border: 2px dashed var(--accent); opacity: 0; transition: transform .25s, opacity .2s; pointer-events: none; z-index: 5; }
+
+/* console */
+.console {
+  background: rgba(3,8,18,.7); border: 1px solid var(--line); border-radius: 10px;
+  padding: 10px 12px; margin: 14px 0; min-height: 96px; max-height: 150px; overflow: hidden;
+  font-size: 12px; line-height: 1.6; display: flex; flex-direction: column; justify-content: flex-end;
+}
+.console .ln { white-space: pre-wrap; animation: lnIn .25s both; }
+@keyframes lnIn { from { opacity: 0; transform: translateY(6px); } }
+.ln.ok { color: var(--good); } .ln.err { color: var(--bad); } .ln.info { color: var(--accent); } .ln.dim { color: var(--muted); }
+
+.controls { display: flex; gap: 10px; }
+.primary {
+  flex: 1; padding: 15px; border-radius: 12px; border: 0; font-weight: 800; font-size: 16px;
+  color: #04121f; background: linear-gradient(90deg, var(--accent), var(--accent2));
+  box-shadow: 0 6px 24px rgba(94,234,212,.25); transition: transform .12s, filter .2s, opacity .2s;
+}
+.primary:active { transform: scale(.97); }
+.primary:disabled { filter: grayscale(.8); opacity: .6; }
+.roundScore { text-align: center; font-size: 13px; color: var(--muted); min-height: 20px; margin-top: 10px; }
+.roundScore b { font-size: 22px; color: var(--text); }
+
+/* flash + particles */
+.flash { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(circle, rgba(74,222,128,.35), transparent 70%); opacity: 0; z-index: 50; }
+.flash.go { animation: flash .8s; }
+@keyframes flash { 20% { opacity: 1; } }
+.glyph { position: fixed; z-index: 60; pointer-events: none; font-weight: 800; animation: fly 1.2s cubic-bezier(.1,.7,.3,1) forwards; }
+@keyframes fly { to { transform: translate(var(--dx), var(--dy)) rotate(var(--r)); opacity: 0; } }
+
+/* modals */
+.modal { position: fixed; inset: 0; z-index: 40; display: none; align-items: flex-end; justify-content: center; background: rgba(2,6,15,.7); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+.modal.open { display: flex; animation: fade .25s; }
+@keyframes fade { from { opacity: 0; } }
+.sheet {
+  width: 100%; max-width: 520px; max-height: 88vh; overflow-y: auto;
+  background: var(--panel); border: 1px solid var(--line); border-bottom: 0;
+  border-radius: 20px 20px 0 0; padding: 22px 20px calc(env(safe-area-inset-bottom) + 24px);
+  animation: up .4s cubic-bezier(.2,.9,.3,1.1);
+}
+@keyframes up { from { transform: translateY(100%); } }
+.sheet h2 { margin: 0 0 6px; font-size: 20px; }
+.close { float: right; background: none; border: 0; font-size: 22px; color: var(--muted); }
+.big { font-size: 44px; font-weight: 800; text-align: center; margin: 14px 0 0; }
+.grade { text-align: center; font-size: 18px; color: var(--accent); margin-bottom: 14px; }
+.grid { text-align: center; font-size: 20px; line-height: 1.3; letter-spacing: 2px; margin: 10px 0 16px; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 16px 0; text-align: center; }
+.stats div { background: var(--panel2); border-radius: 10px; padding: 10px 4px; }
+.stats b { display: block; font-size: 22px; }
+.stats span { font-size: 10px; color: var(--muted); }
+.next { text-align: center; color: var(--muted); margin: 14px 0 0; }
+.next b { color: var(--text); font-size: 18px; }
+.help p { line-height: 1.6; }
+.ex { display: flex; gap: 6px; align-items: center; margin: 6px 0; }
+.sw { width: 18px; height: 18px; border-radius: 4px; display: inline-block; }
+.toast { position: fixed; left: 50%; top: 20px; transform: translate(-50%, -80px); background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-weight: 600; z-index: 70; transition: transform .3s; }
+.toast.show { transform: translate(-50%, calc(env(safe-area-inset-top) + 10px)); }
+.done-card { text-align: center; padding: 40px 10px; }
+.done-card .big { margin-bottom: 4px; }
+footer { text-align: center; margin-top: 28px; font-size: 12px; }
+footer a { color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
 </style>
 </head>
 <body>
-<header class="topbar"><details class="menu"><summary>☰ files</summary><nav><span>index.html — balance</span><a href="rank.html">rank.html — v1</a><a href="rank-rounds.html">rank-rounds.html</a><a href="rank-rounds-2.html">rank-rounds-2.html</a></nav></details><button onclick="location.replace(location.pathname + '?v=' + Date.now())">↻ refresh</button></header>
-<h1>Balance</h1>
-<p>Drag every item to the left or right. Try to make the two totals as equal as possible.</p>
+<div class="wrap">
+  <header class="bar">
+    <div class="logo"><span class="kw">fn</span> <span id="logoText"></span><span class="caret">_</span></div>
+    <div class="actions">
+      <button class="icon" id="helpBtn" aria-label="How to play">?</button>
+      <button class="icon" id="statsBtn" aria-label="Stats">▤</button>
+      <button class="icon" id="refreshBtn" aria-label="Refresh"><span>↻</span></button>
+    </div>
+  </header>
 
-<div id="pool"></div>
-<div class="zones">
-  <div class="zone" id="left"><b>Left</b></div>
-  <div class="zone" id="right"><b>Right</b></div>
+  <main id="game">
+    <div class="meta"><span>puzzle <b id="pNum"></b></span><span id="pDate"></span></div>
+    <div class="passes" id="passes"></div>
+    <p class="hint comment" id="hint"></p>
+    <div class="code-line"><span class="kw">const</span> arr = [ <span class="comment">// max ▲</span></div>
+    <div class="board" id="board"></div>
+    <div class="code-line">]; <span class="comment">// min ▼</span></div>
+    <div class="console" id="console"></div>
+    <div class="controls">
+      <button class="primary" id="runBtn">run()</button>
+      <button class="primary" id="nextBtn" hidden>next() →</button>
+    </div>
+    <div class="roundScore" id="roundScore"></div>
+  </main>
+
+  <footer><a href="archive/">/archive</a> <span class="comment">· old prototypes</span></footer>
 </div>
 
-<p><button id="submit" disabled>Submit</button></p>
-
-<div id="result"></div>
+<div class="modal" id="resultsModal"><div class="sheet" id="resultsSheet"></div></div>
+<div class="modal" id="helpModal"><div class="sheet help">
+  <button class="close" data-close>×</button>
+  <h2>how to play</h2>
+  <p class="comment">// you are the sorting algorithm.</p>
+  <p>Each puzzle has 4 passes. Drag the items (or tap two to swap them) so the one with the <b>biggest number is on top</b>. Then hit <span class="str">run()</span> to check your sort.</p>
+  <p>Every pair you put in the right order scores a point. A 6-item pass has 15 pairs, so getting close still counts.</p>
+  <div class="ex"><span class="sw" style="background:var(--good)"></span> right spot</div>
+  <div class="ex"><span class="sw" style="background:var(--warn)"></span> off by one</div>
+  <div class="ex"><span class="sw" style="background:var(--bad)"></span> further off</div>
+  <p class="comment">// one puzzle a day. same one for everyone.</p>
+  <button class="primary" data-close style="width:100%;margin-top:8px">let's sort</button>
+</div></div>
+<div class="modal" id="statsModal"><div class="sheet" id="statsSheet"></div></div>
+<div class="flash" id="flash"></div>
+<div class="toast" id="toast"></div>
 
 <script>
-const puzzle = {
-  items: [
-    { name: "Pokémon in the original 1996 games", value: 151 },
-    { name: "Signs of the Western zodiac", value: 12 },
-    { name: "Member states of the United Nations", value: 193 },
-    { name: "Keys on a standard piano", value: 88 },
-    { name: "Elements on the periodic table", value: 118 }
-  ]
+/* ===================================================================
+   PUZZLES — add a new object per day. "date" is when it goes live
+   (local time). Each round is listed in the scrambled order players
+   first see it. Values must be distinct within a round.
+   =================================================================== */
+const PUZZLES = [
+  {
+    id: 1,
+    date: "2026-12-07",
+    rounds: [
+      [
+        { name: "Bones in a giraffe's neck", value: 7 },
+        { name: "HTTP status code for \"Not Found\"", value: 404 },
+        { name: "Feet in a mile", value: 5280 }
+      ],
+      [
+        { name: "Boiling point of water in °F", value: 212 },
+        { name: "Cells in a Sudoku grid", value: 81 },
+        { name: "Squares on a Scrabble board", value: 225 },
+        { name: "Original character limit of a tweet", value: 140 }
+      ],
+      [
+        { name: "Squares on a chessboard", value: 64 },
+        { name: "Dominoes in a double-six set", value: 28 },
+        { name: "ASCII code for capital \"A\"", value: 65 },
+        { name: "Hours in a week", value: 168 },
+        { name: "Stickers on a standard Rubik's Cube", value: 54 }
+      ],
+      [
+        { name: "Lines in a sonnet", value: 14 },
+        { name: "Year the Berlin Wall fell", value: 1989 },
+        { name: "Hearts in an octopus", value: 3 },
+        { name: "Miles in a marathon", value: 26.2 },
+        { name: "Players per side in rugby union", value: 15 },
+        { name: "Teeth in a full adult set", value: 32 }
+      ]
+    ]
+  }
+];
+
+/* ---------- helpers ---------- */
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+  del(k) { try { localStorage.removeItem(k); } catch (e) {} }
 };
+function localDate(d = new Date()) {
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+function fmt(v) { return Number.isInteger(v) ? v.toLocaleString() : v.toFixed(1); }
+const vibrate = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} };
 
-const pool = document.getElementById("pool");
-const left = document.getElementById("left");
-const right = document.getElementById("right");
-const submit = document.getElementById("submit");
-let done = false;
+/* ---------- pick today's puzzle ---------- */
+const today = localDate();
+const live = PUZZLES.filter(p => p.date <= today);
+const puzzle = live.length ? live[live.length - 1] : PUZZLES[0];
+const nextPuzzle = PUZZLES.find(p => p.date > today);
+const RESULT_KEY = "hs:result:" + puzzle.id;
 
-puzzle.items.forEach((item, i) => {
-  const el = document.createElement("div");
-  el.className = "item";
-  el.textContent = item.name;
-  el.dataset.index = i;
-  el.addEventListener("pointerdown", startDrag);
-  pool.appendChild(el);
+if (new URLSearchParams(location.search).has("reset")) {
+  store.del(RESULT_KEY); store.del("hs:stats"); store.del("hs:progress:" + puzzle.id);
+}
+
+/* ---------- elements & state ---------- */
+const board = $("board"), consoleEl = $("console"), runBtn = $("runBtn"), nextBtn = $("nextBtn");
+const SLOT = 72;
+let round = 0, items = [], cards = [], order = [], phase = "sort", selected = null;
+let results = store.get("hs:progress:" + puzzle.id, []);
+if (results.length >= puzzle.rounds.length) results = [];
+round = results.length;
+
+$("pNum").textContent = "#" + puzzle.id;
+$("pDate").textContent = new Date(puzzle.date + "T00:00").toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+
+/* typed logo */
+(async () => {
+  const t = "human_sort";
+  for (let i = 1; i <= t.length; i++) { $("logoText").textContent = t.slice(0, i); await sleep(55); }
+})();
+
+/* ---------- console ---------- */
+function log(text, cls = "") {
+  const ln = document.createElement("div");
+  ln.className = "ln " + cls;
+  ln.textContent = text;
+  consoleEl.appendChild(ln);
+  while (consoleEl.children.length > 7) consoleEl.removeChild(consoleEl.firstChild);
+}
+
+/* ---------- passes bar ---------- */
+function drawPasses() {
+  const el = $("passes");
+  el.innerHTML = "";
+  puzzle.rounds.forEach((r, i) => {
+    const d = document.createElement("div");
+    const res = results[i];
+    if (res) { const p = res.ok / res.total; d.className = p === 1 ? "good" : p >= 0.6 ? "mid" : "low"; }
+    else if (i === round) d.className = "on";
+    el.appendChild(d);
+  });
+}
+
+/* ---------- board ---------- */
+function layout(skip) {
+  order.forEach((ci, pos) => {
+    const c = cards[ci];
+    c.querySelector(".idx").textContent = "[" + pos + "]";
+    if (c !== skip) c.style.transform = "translateY(" + pos * SLOT + "px)";
+  });
+}
+
+function buildRound() {
+  items = puzzle.rounds[round];
+  board.classList.remove("slow", "locked");
+  board.innerHTML = "";
+  board.style.height = (items.length * SLOT - 8) + "px";
+  cards = items.map((it, i) => {
+    const c = document.createElement("div");
+    c.className = "card";
+    c.style.setProperty("--i", i);
+    c.innerHTML = '<div class="inner"><div class="fill"></div><span class="idx"></span><span class="name"></span><span class="val"></span><span class="badge"></span></div>';
+    c.querySelector(".name").textContent = '"' + it.name + '"';
+    c.addEventListener("pointerdown", e => startDrag(e, c, i));
+    board.appendChild(c);
+    return c;
+  });
+  order = items.map((_, i) => i);
+  layout();
+  phase = "sort";
+  selected = null;
+  runBtn.hidden = false; runBtn.disabled = false; runBtn.textContent = "run()";
+  nextBtn.hidden = true;
+  $("roundScore").innerHTML = "";
+  $("hint").textContent = "// pass " + (round + 1) + " of " + puzzle.rounds.length + " · " + items.length + " items · biggest on top";
+  consoleEl.innerHTML = "";
+  log("$ load arr --pass " + (round + 1), "dim");
+  log("> " + items.length + " items unsorted. waiting for human…", "info");
+  drawPasses();
+}
+
+/* drag + tap-to-swap */
+function startDrag(e, card, ci) {
+  if (phase !== "sort") return;
+  e.preventDefault();
+  card.setPointerCapture(e.pointerId);
+  const startY = e.clientY;
+  const startPos = order.indexOf(ci);
+  let moved = false;
+
+  const onMove = ev => {
+    const dy = ev.clientY - startY;
+    if (!moved && Math.abs(dy) < 6) return;
+    if (!moved) { moved = true; card.classList.add("dragging"); clearSelect(); }
+    const max = (order.length - 1) * SLOT;
+    const y = Math.max(-SLOT * 0.4, Math.min(max + SLOT * 0.4, startPos * SLOT + dy));
+    card.style.transform = "translateY(" + y + "px)";
+    const target = Math.max(0, Math.min(order.length - 1, Math.round(y / SLOT)));
+    const cur = order.indexOf(ci);
+    if (target !== cur) {
+      order.splice(cur, 1);
+      order.splice(target, 0, ci);
+      layout(card);
+      vibrate(6);
+    }
+  };
+  const onUp = () => {
+    card.removeEventListener("pointermove", onMove);
+    card.removeEventListener("pointerup", onUp);
+    card.removeEventListener("pointercancel", onUp);
+    if (moved) { card.classList.remove("dragging"); layout(); saveOrderHint(); return; }
+    tap(card, ci);
+  };
+  card.addEventListener("pointermove", onMove);
+  card.addEventListener("pointerup", onUp);
+  card.addEventListener("pointercancel", onUp);
+}
+function clearSelect() { if (selected !== null) cards[selected].classList.remove("selected"); selected = null; }
+function tap(card, ci) {
+  if (selected === null) { selected = ci; card.classList.add("selected"); return; }
+  if (selected === ci) { clearSelect(); return; }
+  const a = order.indexOf(selected), b = order.indexOf(ci);
+  [order[a], order[b]] = [order[b], order[a]];
+  clearSelect();
+  layout();
+  vibrate(10);
+  saveOrderHint();
+}
+function saveOrderHint() { log("> swap()", "dim"); }
+
+/* ---------- run the "algorithm" ---------- */
+function scale(v, max) { return Math.max(0.06, Math.log1p(v) / Math.log1p(max)); }
+
+async function countUp(el, v, ms) {
+  const t0 = performance.now();
+  return new Promise(res => {
+    const step = now => {
+      const p = Math.min(1, (now - t0) / ms);
+      const e = 1 - Math.pow(1 - p, 3);
+      el.textContent = Number.isInteger(v) ? Math.round(v * e).toLocaleString() : (v * e).toFixed(1);
+      p < 1 ? requestAnimationFrame(step) : res();
+    };
+    requestAnimationFrame(step);
+  });
+}
+
+async function run() {
+  if (phase !== "sort") return;
+  phase = "running";
+  clearSelect();
+  board.classList.add("locked");
+  runBtn.disabled = true;
+  runBtn.textContent = "running…";
+  const n = items.length;
+  const max = Math.max(...items.map(i => i.value));
+  const userOrder = order.slice();
+
+  log("$ humanSort(arr) --verify", "dim");
+  await sleep(350);
+  log("> reading values…", "info");
+
+  // reveal each value, top to bottom
+  for (let pos = 0; pos < n; pos++) {
+    const c = cards[order[pos]];
+    const v = items[order[pos]].value;
+    c.classList.add("reveal");
+    c.querySelector(".fill").style.width = (scale(v, max) * 100) + "%";
+    countUp(c.querySelector(".val"), v, 600);
+    vibrate(5);
+    await sleep(280);
+  }
+  await sleep(500);
+
+  // comparator sweep down the array
+  log("> comparing neighbors…", "info");
+  const scan = document.createElement("div");
+  scan.className = "scan";
+  board.appendChild(scan);
+  const cmps = [];
+  for (let pos = 0; pos < n - 1; pos++) {
+    const a = items[order[pos]].value, b = items[order[pos + 1]].value;
+    const ok = a > b;
+    scan.style.transform = "translateY(" + (pos * SLOT - 6) + "px)";
+    scan.style.opacity = 1;
+    await sleep(180);
+    const cmp = document.createElement("div");
+    cmp.className = "cmp " + (ok ? "good" : "bad");
+    cmp.textContent = ok ? ">" : "<";
+    cmp.style.top = ((pos + 1) * SLOT - 4 - 13) + "px";
+    board.appendChild(cmp);
+    cmps.push(cmp);
+    log("  [" + pos + "] " + (ok ? ">" : "<") + " [" + (pos + 1) + "]  " + (ok ? "✓" : "✗ out of order"), ok ? "ok" : "err");
+    if (!ok) {
+      [cards[order[pos]], cards[order[pos + 1]]].forEach(c => { c.classList.remove("shake"); void c.offsetWidth; c.classList.add("shake"); });
+      vibrate([20, 30, 20]);
+    }
+    await sleep(ok ? 300 : 520);
+  }
+  scan.style.opacity = 0;
+
+  // score: every correctly ordered pair is a point
+  const total = n * (n - 1) / 2;
+  let ok = 0;
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (items[userOrder[i]].value > items[userOrder[j]].value) ok++;
+  const sorted = items.map((_, i) => i).sort((a, b) => items[b].value - items[a].value);
+  const diffs = userOrder.map((ci, pos) => Math.min(2, Math.abs(sorted.indexOf(ci) - pos)));
+
+  await sleep(300);
+  if (ok === total) {
+    log("> already sorted. O(1). flawless.", "ok");
+    cards.forEach((c, i) => setTimeout(() => { c.classList.add("c0", "pulse"); }, i * 70));
+    celebrate();
+  } else {
+    log("> " + ok + "/" + total + " pairs in order. patching…", "err");
+    await sleep(600);
+    cmps.forEach(c => c.style.opacity = 0);
+    userOrder.forEach((ci, pos) => {
+      const c = cards[ci];
+      c.classList.add("c" + diffs[pos]);
+      if (diffs[pos] > 0) { c.classList.add("was"); c.querySelector(".badge").textContent = "you: [" + pos + "]"; }
+    });
+    await sleep(350);
+    board.classList.add("slow");
+    order = sorted;
+    layout();
+    await sleep(950);
+    log("> arr sorted. diff shown.", "info");
+  }
+
+  results[round] = { ok, total, diffs };
+  store.set("hs:progress:" + puzzle.id, results);
+  drawPasses();
+
+  const rs = $("roundScore");
+  rs.innerHTML = 'pairs sorted <b id="rsNum">0</b> / ' + total;
+  countUp($("rsNum"), ok, 500);
+
+  phase = "done";
+  runBtn.hidden = true;
+  nextBtn.hidden = false;
+  nextBtn.textContent = round < puzzle.rounds.length - 1 ? "next() →" : "return results →";
+}
+
+function celebrate() {
+  const f = $("flash");
+  f.classList.remove("go"); void f.offsetWidth; f.classList.add("go");
+  const r = board.getBoundingClientRect();
+  const glyphs = "{}[]()<>=;/*01#$&";
+  const colors = ["var(--good)", "var(--accent)", "var(--accent2)", "var(--kw)", "var(--str)", "var(--num)"];
+  for (let i = 0; i < 34; i++) {
+    const g = document.createElement("span");
+    g.className = "glyph";
+    g.textContent = glyphs[Math.floor(Math.random() * glyphs.length)];
+    g.style.left = (r.left + r.width / 2) + "px";
+    g.style.top = (r.top + r.height / 2) + "px";
+    g.style.color = colors[i % colors.length];
+    g.style.fontSize = (14 + Math.random() * 18) + "px";
+    const ang = Math.random() * Math.PI * 2, dist = 90 + Math.random() * 180;
+    g.style.setProperty("--dx", Math.cos(ang) * dist + "px");
+    g.style.setProperty("--dy", Math.sin(ang) * dist + "px");
+    g.style.setProperty("--r", (Math.random() * 720 - 360) + "deg");
+    document.body.appendChild(g);
+    setTimeout(() => g.remove(), 1300);
+  }
+  vibrate([30, 40, 60]);
+}
+
+/* ---------- finishing ---------- */
+function grade(p) {
+  if (p === 1) return "O(1) · perfect sort";
+  if (p >= 0.9) return "QuickSort";
+  if (p >= 0.75) return "MergeSort";
+  if (p >= 0.6) return "InsertionSort";
+  if (p >= 0.4) return "BubbleSort";
+  return "BogoSort";
+}
+function emojiRows(res) {
+  return res.map(r => r.diffs.map(d => ["🟩", "🟨", "🟥"][d]).join("")).join("\n");
+}
+
+function finish() {
+  const ok = results.reduce((a, r) => a + r.ok, 0);
+  const total = results.reduce((a, r) => a + r.total, 0);
+  const final = { ok, total, rounds: results, date: today };
+  store.set(RESULT_KEY, final);
+  store.del("hs:progress:" + puzzle.id);
+
+  const s = store.get("hs:stats", { played: 0, streak: 0, maxStreak: 0, lastId: 0, best: 0, sumPct: 0, perfect: 0 });
+  if (s.lastId !== puzzle.id) {
+    s.played++;
+    s.streak = s.lastId === puzzle.id - 1 ? s.streak + 1 : 1;
+    s.maxStreak = Math.max(s.maxStreak, s.streak);
+    s.lastId = puzzle.id;
+    s.sumPct += ok / total;
+    s.best = Math.max(s.best, Math.round(100 * ok / total));
+    if (ok === total) s.perfect++;
+    store.set("hs:stats", s);
+  }
+  if (ok === total) celebrate();
+  showDone(final);
+  openResults(final, true);
+}
+
+function statsHtml() {
+  const s = store.get("hs:stats", { played: 0, streak: 0, maxStreak: 0, sumPct: 0, best: 0 });
+  const avg = s.played ? Math.round(100 * s.sumPct / s.played) : 0;
+  return '<div class="stats"><div><b>' + s.played + '</b><span>played</span></div><div><b>' + s.streak +
+    '</b><span>streak</span></div><div><b>' + s.maxStreak + '</b><span>max streak</span></div><div><b>' + avg +
+    '%</b><span>avg</span></div></div>';
+}
+
+let timer;
+function nextHtml() {
+  if (!nextPuzzle) return '<p class="next">// next puzzle: coming soon</p>';
+  return '<p class="next">next puzzle in<br><b id="countdown">--:--:--</b></p>';
+}
+function startCountdown() {
+  clearInterval(timer);
+  if (!nextPuzzle) return;
+  const target = new Date(nextPuzzle.date + "T00:00");
+  const tick = () => {
+    const els = [$("countdown"), $("countdown2")].filter(Boolean);
+    if (!els.length) return;
+    let d = Math.max(0, target - new Date());
+    if (d === 0) { location.reload(); return; }
+    const h = Math.floor(d / 36e5), m = Math.floor(d % 36e5 / 6e4), sec = Math.floor(d % 6e4 / 1e3);
+    els.forEach(el => el.textContent = [h, m, sec].map(x => String(x).padStart(2, "0")).join(":"));
+  };
+  tick();
+  timer = setInterval(tick, 1000);
+}
+
+function shareText(final) {
+  return "Human Sort #" + puzzle.id + "  " + final.ok + "/" + final.total + "\n" + grade(final.ok / final.total) + "\n\n" + emojiRows(final.rounds);
+}
+
+function openResults(final, animate) {
+  const sh = $("resultsSheet");
+  sh.innerHTML =
+    '<button class="close" data-close>×</button>' +
+    '<h2>return results;</h2><p class="comment">// puzzle #' + puzzle.id + '</p>' +
+    '<div class="big"><span id="bigNum">' + (animate ? 0 : final.ok) + '</span><span class="comment" style="font-size:22px"> / ' + final.total + '</span></div>' +
+    '<div class="grade">' + grade(final.ok / final.total) + '</div>' +
+    '<div class="grid">' + emojiRows(final.rounds).replace(/\n/g, "<br>") + '</div>' +
+    '<button class="primary" id="shareBtn" style="width:100%">share()</button>' +
+    statsHtml() + nextHtml();
+  $("resultsModal").classList.add("open");
+  if (animate) countUp($("bigNum"), final.ok, 900);
+  $("shareBtn").onclick = () => share(final);
+  startCountdown();
+}
+
+async function share(final) {
+  const text = shareText(final);
+  try {
+    if (navigator.share) { await navigator.share({ text }); return; }
+    await navigator.clipboard.writeText(text);
+    toast("copied to clipboard");
+  } catch (e) {
+    try { await navigator.clipboard.writeText(text); toast("copied to clipboard"); } catch (e2) { toast("couldn't copy"); }
+  }
+}
+
+function toast(msg) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 1800);
+}
+
+function showDone(final) {
+  $("game").innerHTML =
+    '<div class="done-card"><p class="comment">// puzzle #' + puzzle.id + ' complete</p>' +
+    '<div class="big">' + final.ok + '<span class="comment" style="font-size:22px"> / ' + final.total + '</span></div>' +
+    '<div class="grade">' + grade(final.ok / final.total) + '</div>' +
+    '<div class="grid">' + emojiRows(final.rounds).replace(/\n/g, "<br>") + '</div>' +
+    '<button class="primary" id="viewBtn" style="width:100%">view results</button>' +
+    nextHtml().replace('id="countdown"', 'id="countdown2"') + '</div>';
+  $("viewBtn").onclick = () => openResults(final, false);
+  startCountdown();
+}
+
+/* ---------- wiring ---------- */
+runBtn.onclick = run;
+nextBtn.onclick = () => {
+  if (round < puzzle.rounds.length - 1) { round++; buildRound(); }
+  else finish();
+};
+$("helpBtn").onclick = () => $("helpModal").classList.add("open");
+$("statsBtn").onclick = () => {
+  const final = store.get(RESULT_KEY, null);
+  if (final) { openResults(final, false); return; }
+  $("statsSheet").innerHTML = '<button class="close" data-close>×</button><h2>stats</h2>' + statsHtml() + '<p class="comment">// finish today\'s puzzle to update.</p>';
+  $("statsModal").classList.add("open");
+};
+$("refreshBtn").onclick = () => {
+  $("refreshBtn").classList.add("spin");
+  setTimeout(() => location.replace(location.pathname + "?v=" + Date.now()), 250);
+};
+document.addEventListener("click", e => {
+  if (e.target.matches("[data-close]") || e.target.classList.contains("modal")) {
+    e.target.closest(".modal").classList.remove("open");
+  }
 });
 
-function startDrag(e) {
-  if (done) return;
-  const el = e.currentTarget;
-  const rect = el.getBoundingClientRect();
-  const offsetX = e.clientX - rect.left;
-  const offsetY = e.clientY - rect.top;
-  el.style.width = rect.width + "px";
-  el.classList.add("dragging");
-  move(e);
-
-  function move(ev) {
-    el.style.left = (ev.clientX - offsetX) + "px";
-    el.style.top = (ev.clientY - offsetY) + "px";
+/* ---------- boot ---------- */
+const existing = store.get(RESULT_KEY, null);
+if (existing) {
+  showDone(existing);
+} else {
+  buildRound();
+  if (!store.get("hs:seenHelp", false)) {
+    store.set("hs:seenHelp", true);
+    setTimeout(() => $("helpModal").classList.add("open"), 900);
   }
-
-  function end(ev) {
-    document.removeEventListener("pointermove", move);
-    document.removeEventListener("pointerup", end);
-    document.removeEventListener("pointercancel", end);
-    el.classList.remove("dragging");
-    el.style.left = el.style.top = el.style.width = "";
-    const under = document.elementFromPoint(ev.clientX, ev.clientY);
-    const zone = under && under.closest("#left, #right, #pool");
-    if (zone) zone.appendChild(el);
-    submit.disabled = pool.children.length > 0;
-  }
-
-  document.addEventListener("pointermove", move);
-  document.addEventListener("pointerup", end);
-  document.addEventListener("pointercancel", end);
 }
-
-function total(zone) {
-  let sum = 0;
-  zone.querySelectorAll(".item").forEach(el => sum += puzzle.items[el.dataset.index].value);
-  return sum;
-}
-
-function bestDifference(values) {
-  const sum = values.reduce((a, b) => a + b, 0);
-  let best = Infinity;
-  for (let mask = 0; mask < (1 << values.length); mask++) {
-    let a = 0;
-    for (let i = 0; i < values.length; i++) if (mask & (1 << i)) a += values[i];
-    best = Math.min(best, Math.abs(sum - 2 * a));
-  }
-  return best;
-}
-
-submit.onclick = () => {
-  done = true;
-  submit.disabled = true;
-  document.querySelectorAll(".item").forEach(el => {
-    el.textContent += " (" + puzzle.items[el.dataset.index].value + ")";
-    el.style.cursor = "default";
-  });
-  const a = total(left), b = total(right);
-  const best = bestDifference(puzzle.items.map(item => item.value));
-  document.getElementById("result").innerHTML =
-    "<p>Left total: " + a + "</p>" +
-    "<p>Right total: " + b + "</p>" +
-    "<p>Your difference: " + Math.abs(a - b) + "</p>" +
-    "<p>Best possible difference: " + best + "</p>";
-};
 </script>
 </body>
 </html>

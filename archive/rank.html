@@ -14,67 +14,42 @@
 </style>
 </head>
 <body>
-<header class="topbar"><details class="menu"><summary>☰ files</summary><nav><a href="index.html">index.html — balance</a><a href="rank.html">rank.html — v1</a><span>rank-rounds.html</span><a href="rank-rounds-2.html">rank-rounds-2.html</a></nav></details><button onclick="location.replace(location.pathname + '?v=' + Date.now())">↻ refresh</button></header>
+<header class="topbar"><details class="menu"><summary>☰ files</summary><nav><a href="../">← Human Sort (today)</a><a href="./">archive index</a><a href="balance.html">balance.html</a><span>rank.html — v1</span><a href="rank-rounds.html">rank-rounds.html</a><a href="rank-rounds-2.html">rank-rounds-2.html</a></nav></details><button onclick="location.replace(location.pathname + '?v=' + Date.now())">↻ refresh</button></header>
 <h1>Human Sort</h1>
 <p class="comment">// a sorting algorithm that runs on you. O(?)</p>
-<p id="roundLabel" class="comment"></p>
 <p class="comment">// drag to sort by each item's number, descending</p>
 
 <p><span class="kw">const</span> arr = [ <span class="comment">// max</span></p>
 <div id="list"></div>
 <p>]; <span class="comment">// min</span></p>
 
-<p><button id="submit">run()</button> <button id="next" hidden>next()</button></p>
+<p><button id="submit">run()</button></p>
 
 <div id="result"></div>
 
 <script>
-// Each round is shown in a fixed scrambled order so everyone gets the same start.
-const rounds = [
-  [
-    { name: "Holes on a standard golf course", value: 18 },
-    { name: "Possible first moves in chess", value: 20 }
-  ],
-  [
-    { name: "Spaces on a Monopoly board", value: 40 },
-    { name: "Tiles in an English Scrabble set", value: 100 },
-    { name: "Cards in a standard tarot deck", value: 78 }
-  ],
-  [
-    { name: "Time zones in Russia", value: 11 },
-    { name: "Total dots on a six-sided die", value: 21 },
-    { name: "Countries that border Germany", value: 9 },
-    { name: "Independent countries in South America", value: 12 }
-  ]
+// Shown in this fixed scrambled order so everyone gets the same starting list.
+const items = [
+  { name: "Keys on a standard piano", value: 88 },
+  { name: "Bones in the adult human body", value: 206 },
+  { name: "Signs of the Western zodiac", value: 12 },
+  { name: "Members of the US Senate", value: 100 },
+  { name: "Days in a leap year", value: 366 },
+  { name: "Elements on the periodic table", value: 118 },
+  { name: "Member states of the United Nations", value: 193 }
 ];
 
 const list = document.getElementById("list");
-const submit = document.getElementById("submit");
-const next = document.getElementById("next");
-const result = document.getElementById("result");
-
-let roundIndex = 0;
 let done = false;
-const scores = [];
 
-function loadRound() {
-  done = false;
-  list.innerHTML = "";
-  result.innerHTML = "";
-  submit.disabled = false;
-  next.hidden = true;
-  document.getElementById("roundLabel").textContent =
-    "// pass " + (roundIndex + 1) + " of " + rounds.length;
-
-  rounds[roundIndex].forEach((item, i) => {
-    const el = document.createElement("div");
-    el.className = "item";
-    el.textContent = item.name;
-    el.dataset.index = i;
-    el.addEventListener("pointerdown", startDrag);
-    list.appendChild(el);
-  });
-}
+items.forEach((item, i) => {
+  const el = document.createElement("div");
+  el.className = "item";
+  el.textContent = item.name;
+  el.dataset.index = i;
+  el.addEventListener("pointerdown", startDrag);
+  list.appendChild(el);
+});
 
 function startDrag(e) {
   if (done) return;
@@ -96,11 +71,11 @@ function startDrag(e) {
     el.style.left = (ev.clientX - offsetX) + "px";
     el.style.top = (ev.clientY - offsetY) + "px";
     const others = [...list.querySelectorAll(".item:not(.dragging)")];
-    const after = others.find(o => {
+    const next = others.find(o => {
       const r = o.getBoundingClientRect();
       return ev.clientY < r.top + r.height / 2;
     });
-    if (after) list.insertBefore(placeholder, after);
+    if (next) list.insertBefore(placeholder, next);
     else list.appendChild(placeholder);
   }
 
@@ -118,11 +93,10 @@ function startDrag(e) {
   document.addEventListener("pointercancel", end);
 }
 
-submit.onclick = () => {
+document.getElementById("submit").onclick = () => {
   done = true;
-  submit.disabled = true;
+  document.getElementById("submit").disabled = true;
 
-  const items = rounds[roundIndex];
   const correct = [...items].sort((a, b) => b.value - a.value);
   let right = 0;
 
@@ -134,27 +108,12 @@ submit.onclick = () => {
     el.style.cursor = "default";
   });
 
-  scores.push(right);
-  let html = "<p class=\"comment\">// " + right + "/" + items.length + " elements in the correct position</p>";
-
-  if (roundIndex < rounds.length - 1) {
-    next.hidden = false;
-  } else {
-    const total = scores.reduce((a, b) => a + b, 0);
-    const max = rounds.reduce((a, r) => a + r.length, 0);
-    html += "<h2><span class=\"kw\">return</span> " + total + " / " + max + ";</h2><ul>" +
-      scores.map((s, i) => "<li>pass " + (i + 1) + ": " + s + " / " + rounds[i].length + "</li>").join("") +
-      "</ul>";
-  }
-  result.innerHTML = html;
+  document.getElementById("result").innerHTML =
+    "<p class=\"comment\">// " + right + "/" + items.length + " elements in the correct position</p>" +
+    "<p class=\"comment\">// expected output:</p><ol start=\"0\">" +
+    correct.map(item => "<li>" + item.name + " (" + item.value + ")</li>").join("") +
+    "</ol>";
 };
-
-next.onclick = () => {
-  roundIndex++;
-  loadRound();
-};
-
-loadRound();
 </script>
 </body>
 </html>

@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Balance</title>
+<link rel="stylesheet" href="theme.css">
+<style>
+  .zones { display: flex; gap: 8px; }
+  .zone { flex: 1; min-height: 120px; border: 1px solid var(--line); padding: 4px; }
+  #pool { min-height: 60px; border: 1px dashed var(--line); padding: 4px; margin-bottom: 8px; }
+  .item { border: 1px solid var(--line); padding: 6px; margin: 4px 0; background: var(--card); touch-action: none; user-select: none; cursor: grab; }
+  .item.dragging { position: fixed; z-index: 10; pointer-events: none; }
+</style>
+</head>
+<body>
+<header class="topbar"><details class="menu"><summary>☰ files</summary><nav><a href="../">← Human Sort (today)</a><a href="./">archive index</a><span>balance.html</span><a href="rank.html">rank.html — v1</a><a href="rank-rounds.html">rank-rounds.html</a><a href="rank-rounds-2.html">rank-rounds-2.html</a></nav></details><button onclick="location.replace(location.pathname + '?v=' + Date.now())">↻ refresh</button></header>
+<h1>Balance</h1>
+<p>Drag every item to the left or right. Try to make the two totals as equal as possible.</p>
+
+<div id="pool"></div>
+<div class="zones">
+  <div class="zone" id="left"><b>Left</b></div>
+  <div class="zone" id="right"><b>Right</b></div>
+</div>
+
+<p><button id="submit" disabled>Submit</button></p>
+
+<div id="result"></div>
+
+<script>
+const puzzle = {
+  items: [
+    { name: "Pokémon in the original 1996 games", value: 151 },
+    { name: "Signs of the Western zodiac", value: 12 },
+    { name: "Member states of the United Nations", value: 193 },
+    { name: "Keys on a standard piano", value: 88 },
+    { name: "Elements on the periodic table", value: 118 }
+  ]
+};
+
+const pool = document.getElementById("pool");
+const left = document.getElementById("left");
+const right = document.getElementById("right");
+const submit = document.getElementById("submit");
+let done = false;
+
+puzzle.items.forEach((item, i) => {
+  const el = document.createElement("div");
+  el.className = "item";
+  el.textContent = item.name;
+  el.dataset.index = i;
+  el.addEventListener("pointerdown", startDrag);
+  pool.appendChild(el);
+});
+
+function startDrag(e) {
+  if (done) return;
+  const el = e.currentTarget;
+  const rect = el.getBoundingClientRect();
+  const offsetX = e.clientX - rect.left;
+  const offsetY = e.clientY - rect.top;
+  el.style.width = rect.width + "px";
+  el.classList.add("dragging");
+  move(e);
+
+  function move(ev) {
+    el.style.left = (ev.clientX - offsetX) + "px";
+    el.style.top = (ev.clientY - offsetY) + "px";
+  }
+
+  function end(ev) {
+    document.removeEventListener("pointermove", move);
+    document.removeEventListener("pointerup", end);
+    document.removeEventListener("pointercancel", end);
+    el.classList.remove("dragging");
+    el.style.left = el.style.top = el.style.width = "";
+    const under = document.elementFromPoint(ev.clientX, ev.clientY);
+    const zone = under && under.closest("#left, #right, #pool");
+    if (zone) zone.appendChild(el);
+    submit.disabled = pool.children.length > 0;
+  }
+
+  document.addEventListener("pointermove", move);
+  document.addEventListener("pointerup", end);
+  document.addEventListener("pointercancel", end);
+}
+
+function total(zone) {
+  let sum = 0;
+  zone.querySelectorAll(".item").forEach(el => sum += puzzle.items[el.dataset.index].value);
+  return sum;
+}
+
+function bestDifference(values) {
+  const sum = values.reduce((a, b) => a + b, 0);
+  let best = Infinity;
+  for (let mask = 0; mask < (1 << values.length); mask++) {
+    let a = 0;
+    for (let i = 0; i < values.length; i++) if (mask & (1 << i)) a += values[i];
+    best = Math.min(best, Math.abs(sum - 2 * a));
+  }
+  return best;
+}
+
+submit.onclick = () => {
+  done = true;
+  submit.disabled = true;
+  document.querySelectorAll(".item").forEach(el => {
+    el.textContent += " (" + puzzle.items[el.dataset.index].value + ")";
+    el.style.cursor = "default";
+  });
+  const a = total(left), b = total(right);
+  const best = bestDifference(puzzle.items.map(item => item.value));
+  document.getElementById("result").innerHTML =
+    "<p>Left total: " + a + "</p>" +
+    "<p>Right total: " + b + "</p>" +
+    "<p>Your difference: " + Math.abs(a - b) + "</p>" +
+    "<p>Best possible difference: " + best + "</p>";
+};
+</script>
+</body>
+</html>
