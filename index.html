@@ -4,13 +4,23 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Balance</title>
+<style>
+  .zones { display: flex; gap: 8px; }
+  .zone { flex: 1; min-height: 120px; border: 1px solid #000; padding: 4px; }
+  #pool { min-height: 60px; border: 1px dashed #000; padding: 4px; margin-bottom: 8px; }
+  .item { border: 1px solid #000; padding: 6px; margin: 4px 0; background: #fff; touch-action: none; user-select: none; cursor: grab; }
+  .item.dragging { position: fixed; z-index: 10; pointer-events: none; }
+</style>
 </head>
 <body>
 <h1>Balance</h1>
-<p id="prompt"></p>
-<p>Put every item on side A or B. Try to make the two totals as equal as possible.</p>
+<p>Drag every item to the left or right. Try to make the two totals as equal as possible.</p>
 
-<table id="items"></table>
+<div id="pool"></div>
+<div class="zones">
+  <div class="zone" id="left"><b>Left</b></div>
+  <div class="zone" id="right"><b>Right</b></div>
+</div>
 
 <p><button id="submit" disabled>Submit</button></p>
 
@@ -18,77 +28,94 @@
 
 <script>
 const puzzle = {
-  prompt: "Mountain summit elevation (meters)",
   items: [
-    { name: "Mount Everest", value: 8849 },
-    { name: "K2", value: 8611 },
-    { name: "Aconcagua", value: 6961 },
-    { name: "Denali", value: 6190 },
-    { name: "Kilimanjaro", value: 5895 },
-    { name: "Mount Elbrus", value: 5642 },
-    { name: "Matterhorn", value: 4478 },
-    { name: "Mount Fuji", value: 3776 }
+    { name: "Pokémon in the original 1996 games", value: 151 },
+    { name: "Signs of the Western zodiac", value: 12 },
+    { name: "Member states of the United Nations", value: 193 },
+    { name: "Keys on a standard piano", value: 88 },
+    { name: "Elements on the periodic table", value: 118 }
   ]
 };
 
-const sides = puzzle.items.map(() => null);
+const pool = document.getElementById("pool");
+const left = document.getElementById("left");
+const right = document.getElementById("right");
+const submit = document.getElementById("submit");
 let done = false;
 
-document.getElementById("prompt").textContent = "Today: " + puzzle.prompt;
+puzzle.items.forEach((item, i) => {
+  const el = document.createElement("div");
+  el.className = "item";
+  el.textContent = item.name;
+  el.dataset.index = i;
+  el.addEventListener("pointerdown", startDrag);
+  pool.appendChild(el);
+});
 
-function render() {
-  const table = document.getElementById("items");
-  table.innerHTML = "";
-  puzzle.items.forEach((item, i) => {
-    const row = document.createElement("tr");
+function startDrag(e) {
+  if (done) return;
+  const el = e.currentTarget;
+  const rect = el.getBoundingClientRect();
+  const offsetX = e.clientX - rect.left;
+  const offsetY = e.clientY - rect.top;
+  el.style.width = rect.width + "px";
+  el.classList.add("dragging");
+  move(e);
 
-    const name = document.createElement("td");
-    name.textContent = item.name + (done ? " (" + item.value + ")" : "");
-    row.appendChild(name);
+  function move(ev) {
+    el.style.left = (ev.clientX - offsetX) + "px";
+    el.style.top = (ev.clientY - offsetY) + "px";
+  }
 
-    ["A", "B"].forEach(side => {
-      const cell = document.createElement("td");
-      const btn = document.createElement("button");
-      btn.textContent = sides[i] === side ? "[" + side + "]" : side;
-      btn.disabled = done;
-      btn.onclick = () => { sides[i] = side; render(); };
-      cell.appendChild(btn);
-      row.appendChild(cell);
-    });
+  function end(ev) {
+    document.removeEventListener("pointermove", move);
+    document.removeEventListener("pointerup", end);
+    document.removeEventListener("pointercancel", end);
+    el.classList.remove("dragging");
+    el.style.left = el.style.top = el.style.width = "";
+    const under = document.elementFromPoint(ev.clientX, ev.clientY);
+    const zone = under && under.closest("#left, #right, #pool");
+    if (zone) zone.appendChild(el);
+    submit.disabled = pool.children.length > 0;
+  }
 
-    table.appendChild(row);
-  });
-  document.getElementById("submit").disabled = done || sides.includes(null);
+  document.addEventListener("pointermove", move);
+  document.addEventListener("pointerup", end);
+  document.addEventListener("pointercancel", end);
+}
+
+function total(zone) {
+  let sum = 0;
+  zone.querySelectorAll(".item").forEach(el => sum += puzzle.items[el.dataset.index].value);
+  return sum;
 }
 
 function bestDifference(values) {
-  const total = values.reduce((a, b) => a + b, 0);
+  const sum = values.reduce((a, b) => a + b, 0);
   let best = Infinity;
   for (let mask = 0; mask < (1 << values.length); mask++) {
     let a = 0;
     for (let i = 0; i < values.length; i++) if (mask & (1 << i)) a += values[i];
-    best = Math.min(best, Math.abs(total - 2 * a));
+    best = Math.min(best, Math.abs(sum - 2 * a));
   }
   return best;
 }
 
-document.getElementById("submit").onclick = () => {
+submit.onclick = () => {
   done = true;
-  let a = 0, b = 0;
-  puzzle.items.forEach((item, i) => {
-    if (sides[i] === "A") a += item.value; else b += item.value;
+  submit.disabled = true;
+  document.querySelectorAll(".item").forEach(el => {
+    el.textContent += " (" + puzzle.items[el.dataset.index].value + ")";
+    el.style.cursor = "default";
   });
-  const diff = Math.abs(a - b);
+  const a = total(left), b = total(right);
   const best = bestDifference(puzzle.items.map(item => item.value));
   document.getElementById("result").innerHTML =
-    "<p>Side A total: " + a + "</p>" +
-    "<p>Side B total: " + b + "</p>" +
-    "<p>Your difference: " + diff + "</p>" +
+    "<p>Left total: " + a + "</p>" +
+    "<p>Right total: " + b + "</p>" +
+    "<p>Your difference: " + Math.abs(a - b) + "</p>" +
     "<p>Best possible difference: " + best + "</p>";
-  render();
 };
-
-render();
 </script>
 </body>
 </html>
