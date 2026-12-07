@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rank It</title>
+<style>
+  #list { border: 1px solid #000; padding: 4px; }
+  .item, .placeholder { border: 1px solid #000; padding: 8px; margin: 4px 0; }
+  .item { background: #fff; touch-action: none; user-select: none; cursor: grab; }
+  .item.dragging { position: fixed; z-index: 10; pointer-events: none; }
+  .placeholder { border-style: dashed; }
+</style>
+</head>
+<body>
+<h1>Rank It</h1>
+<p>Drag to put these in order by their number, highest at the top.</p>
+
+<p>Highest</p>
+<div id="list"></div>
+<p>Lowest</p>
+
+<p><button id="submit">Submit</button></p>
+
+<div id="result"></div>
+
+<script>
+// Shown in this fixed scrambled order so everyone gets the same starting list.
+const items = [
+  { name: "Keys on a standard piano", value: 88 },
+  { name: "Bones in the adult human body", value: 206 },
+  { name: "Signs of the Western zodiac", value: 12 },
+  { name: "Members of the US Senate", value: 100 },
+  { name: "Days in a leap year", value: 366 },
+  { name: "Elements on the periodic table", value: 118 },
+  { name: "Member states of the United Nations", value: 193 }
+];
+
+const list = document.getElementById("list");
+let done = false;
+
+items.forEach((item, i) => {
+  const el = document.createElement("div");
+  el.className = "item";
+  el.textContent = item.name;
+  el.dataset.index = i;
+  el.addEventListener("pointerdown", startDrag);
+  list.appendChild(el);
+});
+
+function startDrag(e) {
+  if (done) return;
+  const el = e.currentTarget;
+  const rect = el.getBoundingClientRect();
+  const offsetX = e.clientX - rect.left;
+  const offsetY = e.clientY - rect.top;
+
+  const placeholder = document.createElement("div");
+  placeholder.className = "placeholder";
+  placeholder.style.height = (rect.height - 18) + "px";
+  list.insertBefore(placeholder, el);
+
+  el.style.width = rect.width + "px";
+  el.classList.add("dragging");
+  move(e);
+
+  function move(ev) {
+    el.style.left = (ev.clientX - offsetX) + "px";
+    el.style.top = (ev.clientY - offsetY) + "px";
+    const others = [...list.querySelectorAll(".item:not(.dragging)")];
+    const next = others.find(o => {
+      const r = o.getBoundingClientRect();
+      return ev.clientY < r.top + r.height / 2;
+    });
+    if (next) list.insertBefore(placeholder, next);
+    else list.appendChild(placeholder);
+  }
+
+  function end() {
+    document.removeEventListener("pointermove", move);
+    document.removeEventListener("pointerup", end);
+    document.removeEventListener("pointercancel", end);
+    el.classList.remove("dragging");
+    el.style.left = el.style.top = el.style.width = "";
+    list.replaceChild(el, placeholder);
+  }
+
+  document.addEventListener("pointermove", move);
+  document.addEventListener("pointerup", end);
+  document.addEventListener("pointercancel", end);
+}
+
+document.getElementById("submit").onclick = () => {
+  done = true;
+  document.getElementById("submit").disabled = true;
+
+  const correct = [...items].sort((a, b) => b.value - a.value);
+  let right = 0;
+
+  [...list.querySelectorAll(".item")].forEach((el, pos) => {
+    const item = items[el.dataset.index];
+    const ok = correct[pos] === item;
+    if (ok) right++;
+    el.textContent = (ok ? "✓ " : "✗ ") + item.name + " (" + item.value + ")";
+    el.style.cursor = "default";
+  });
+
+  document.getElementById("result").innerHTML =
+    "<p>" + right + " of " + items.length + " in the right spot.</p>" +
+    "<p>Correct order:</p><ol>" +
+    correct.map(item => "<li>" + item.name + " (" + item.value + ")</li>").join("") +
+    "</ol>";
+};
+</script>
+</body>
+</html>
