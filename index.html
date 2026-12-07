@@ -145,6 +145,12 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .primary:active { transform: scale(.97); }
 .primary:disabled { filter: grayscale(.8); opacity: .6; }
+.secondary {
+  width: 100%; margin-top: 10px; padding: 13px; border-radius: 12px; font-weight: 600; font-size: 15px;
+  background: transparent; border: 1px solid var(--line); color: var(--text); transition: transform .12s, border-color .2s;
+}
+.secondary:active { transform: scale(.97); }
+.secondary:hover { border-color: var(--accent2); }
 .roundScore { text-align: center; font-size: 13px; color: var(--muted); min-height: 20px; margin-top: 10px; }
 .roundScore b { font-size: 22px; color: var(--text); }
 

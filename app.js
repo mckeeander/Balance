@@ -5,9 +5,12 @@ const PUZZLES = window.PUZZLES || [];
 const params = new URLSearchParams(location.search);
 const TEST_ID = params.get("test");
 const TEST = TEST_ID !== null;
+// ?replay = practice run of today's puzzle after finishing it. Nothing is saved.
+const REPLAY = !TEST && params.has("replay");
+const PRACTICE = TEST || REPLAY;
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
-  set(k, v) { if (TEST && k !== "hs:seenHelp") return; try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+  set(k, v) { if (PRACTICE && k !== "hs:seenHelp") return; try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
   del(k) { try { localStorage.removeItem(k); } catch (e) {} }
 };
 function localDate(d = new Date()) {
@@ -36,12 +39,19 @@ if (params.has("reset")) {
 const board = $("board"), consoleEl = $("console"), runBtn = $("runBtn"), nextBtn = $("nextBtn");
 const SLOT = 72;
 let round = 0, items = [], cards = [], order = [], phase = "sort", selected = null;
-let results = TEST ? [] : store.get("hs:progress:" + puzzle.id, []);
+let results = PRACTICE ? [] : store.get("hs:progress:" + puzzle.id, []);
 if (results.length >= puzzle.rounds.length) results = [];
 round = results.length;
 
 $("pNum").textContent = "#" + puzzle.id;
 if (puzzle.theme) { $("special").hidden = false; $("special").textContent = "// special edition: " + puzzle.theme; }
+if (REPLAY) {
+  const official = store.get(RESULT_KEY, null);
+  const tb = $("testbar");
+  tb.hidden = false;
+  tb.innerHTML = "<span>REPLAY · practice only" + (official ? " · your score stays " + official.ok + "/" + official.total : "") + "</span>" +
+    '<a href="./">← results</a>';
+}
 if (TEST) {
   const tb = $("testbar");
   tb.hidden = false;
@@ -325,7 +335,7 @@ function finish() {
   store.del("hs:progress:" + puzzle.id);
 
   const s = store.get("hs:stats", { played: 0, streak: 0, maxStreak: 0, lastId: 0, best: 0, sumPct: 0, perfect: 0 });
-  if (!TEST && s.lastId !== puzzle.id) {
+  if (!PRACTICE && s.lastId !== puzzle.id) {
     s.played++;
     s.streak = s.lastId === puzzle.id - 1 ? s.streak + 1 : 1;
     s.maxStreak = Math.max(s.maxStreak, s.streak);
@@ -384,11 +394,14 @@ function openResults(final, animate) {
     '<div class="big"><span id="bigNum">' + (animate ? 0 : final.ok) + '</span><span class="comment" style="font-size:22px"> / ' + final.total + '</span></div>' +
     '<div class="grade">' + grade(final.ok / final.total) + '</div>' +
     '<div class="grid">' + emojiRows(final.rounds).replace(/\n/g, "<br>") + '</div>' +
-    '<button class="primary" id="shareBtn" style="width:100%">share()</button>' +
+    (REPLAY ? '<p class="comment" style="text-align:center">// practice run, not shareable</p>'
+            : '<button class="primary" id="shareBtn" style="width:100%">share()</button>') +
+    (TEST ? '' : '<button class="secondary" id="againBtn2">↻ try again</button>') +
     statsHtml() + nextHtml();
   $("resultsModal").classList.add("open");
   if (animate) countUp($("bigNum"), final.ok, 900);
-  $("shareBtn").onclick = () => share(final);
+  if ($("shareBtn")) $("shareBtn").onclick = () => share(final);
+  if ($("againBtn2")) $("againBtn2").onclick = tryAgain;
   startCountdown();
 }
 
@@ -411,15 +424,23 @@ function toast(msg) {
 }
 
 function showDone(final) {
+  const label = REPLAY ? "replay complete" : "complete";
   $("game").innerHTML =
-    '<div class="done-card"><p class="comment">// puzzle #' + puzzle.id + ' complete</p>' +
+    '<div class="done-card"><p class="comment">// puzzle #' + puzzle.id + ' ' + label + '</p>' +
     '<div class="big">' + final.ok + '<span class="comment" style="font-size:22px"> / ' + final.total + '</span></div>' +
     '<div class="grade">' + grade(final.ok / final.total) + '</div>' +
     '<div class="grid">' + emojiRows(final.rounds).replace(/\n/g, "<br>") + '</div>' +
     '<button class="primary" id="viewBtn" style="width:100%">view results</button>' +
+    (TEST ? '' : '<button class="secondary" id="againBtn">↻ try again</button>') +
+    (REPLAY ? '<p class="comment" style="margin:10px 0 0">// practice only. your official score is unchanged.</p>' : '') +
     nextHtml().replace('id="countdown"', 'id="countdown2"') + '</div>';
   $("viewBtn").onclick = () => openResults(final, false);
+  if ($("againBtn")) $("againBtn").onclick = tryAgain;
   startCountdown();
+}
+
+function tryAgain() {
+  location.href = location.pathname + "?replay&v=" + Date.now();
 }
 
 /* ---------- wiring ---------- */
@@ -446,12 +467,12 @@ document.addEventListener("click", e => {
 });
 
 /* ---------- boot ---------- */
-const existing = TEST ? null : store.get(RESULT_KEY, null);
+const existing = PRACTICE ? null : store.get(RESULT_KEY, null);
 if (existing) {
   showDone(existing);
 } else {
   buildRound();
-  if (!TEST && !store.get("hs:seenHelp", false)) {
+  if (!PRACTICE && !store.get("hs:seenHelp", false)) {
     store.set("hs:seenHelp", true);
     setTimeout(() => $("helpModal").classList.add("open"), 900);
   }
