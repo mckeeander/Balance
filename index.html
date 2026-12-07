@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Balance</title>
+</head>
+<body>
+<h1>Balance</h1>
+<p id="prompt"></p>
+<p>Put every item on side A or B. Try to make the two totals as equal as possible.</p>
+
+<table id="items"></table>
+
+<p><button id="submit" disabled>Submit</button></p>
+
+<div id="result"></div>
+
+<script>
+const puzzle = {
+  prompt: "Mountain summit elevation (meters)",
+  items: [
+    { name: "Mount Everest", value: 8849 },
+    { name: "K2", value: 8611 },
+    { name: "Aconcagua", value: 6961 },
+    { name: "Denali", value: 6190 },
+    { name: "Kilimanjaro", value: 5895 },
+    { name: "Mount Elbrus", value: 5642 },
+    { name: "Matterhorn", value: 4478 },
+    { name: "Mount Fuji", value: 3776 }
+  ]
+};
+
+const sides = puzzle.items.map(() => null);
+let done = false;
+
+document.getElementById("prompt").textContent = "Today: " + puzzle.prompt;
+
+function render() {
+  const table = document.getElementById("items");
+  table.innerHTML = "";
+  puzzle.items.forEach((item, i) => {
+    const row = document.createElement("tr");
+
+    const name = document.createElement("td");
+    name.textContent = item.name + (done ? " (" + item.value + ")" : "");
+    row.appendChild(name);
+
+    ["A", "B"].forEach(side => {
+      const cell = document.createElement("td");
+      const btn = document.createElement("button");
+      btn.textContent = sides[i] === side ? "[" + side + "]" : side;
+      btn.disabled = done;
+      btn.onclick = () => { sides[i] = side; render(); };
+      cell.appendChild(btn);
+      row.appendChild(cell);
+    });
+
+    table.appendChild(row);
+  });
+  document.getElementById("submit").disabled = done || sides.includes(null);
+}
+
+function bestDifference(values) {
+  const total = values.reduce((a, b) => a + b, 0);
+  let best = Infinity;
+  for (let mask = 0; mask < (1 << values.length); mask++) {
+    let a = 0;
+    for (let i = 0; i < values.length; i++) if (mask & (1 << i)) a += values[i];
+    best = Math.min(best, Math.abs(total - 2 * a));
+  }
+  return best;
+}
+
+document.getElementById("submit").onclick = () => {
+  done = true;
+  let a = 0, b = 0;
+  puzzle.items.forEach((item, i) => {
+    if (sides[i] === "A") a += item.value; else b += item.value;
+  });
+  const diff = Math.abs(a - b);
+  const best = bestDifference(puzzle.items.map(item => item.value));
+  document.getElementById("result").innerHTML =
+    "<p>Side A total: " + a + "</p>" +
+    "<p>Side B total: " + b + "</p>" +
+    "<p>Your difference: " + diff + "</p>" +
+    "<p>Best possible difference: " + best + "</p>";
+  render();
+};
+
+render();
+</script>
+</body>
+</html>
