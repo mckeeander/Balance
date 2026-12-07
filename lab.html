@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#070f1f">
+<meta name="robots" content="noindex">
+<title>Human Sort Lab</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #070f1f; --panel: #0f1f3a; --panel2: #142a4d; --line: #24406b;
+  --text: #e3ecfa; --muted: #7f95b8; --accent: #5eead4; --accent2: #7c9cff;
+  --good: #4ade80; --warn: #fbbf24; --bad: #f87171; --kw: #c792ea; --str: #c3e88d; --num: #f78c6c;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font-family: "JetBrains Mono", ui-monospace, Menlo, monospace; font-size: 13px;
+  padding: calc(env(safe-area-inset-top) + 16px) 16px 40px;
+}
+.wrap { max-width: 620px; margin: 0 auto; }
+a { color: var(--accent); }
+h1 { font-size: 22px; margin: 8px 0 4px; }
+.comment { color: var(--muted); }
+.top { display: flex; justify-content: space-between; align-items: center; }
+.icon { background: var(--panel); border: 1px solid var(--line); color: var(--text); border-radius: 10px; width: 38px; height: 38px; font-size: 17px; }
+.filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0; }
+.filters button { background: transparent; color: var(--text); border: 1px solid var(--line); border-radius: 14px; padding: 5px 11px; font: inherit; }
+.filters button.on { background: var(--accent2); border-color: var(--accent2); color: var(--bg); }
+.summary { color: var(--muted); margin-bottom: 10px; }
+.p { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin: 10px 0; }
+.p.today { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.id { font-weight: 800; font-size: 16px; }
+.tag { font-size: 11px; padding: 2px 8px; border-radius: 8px; border: 1px solid; margin-left: 6px; }
+.tag.draft { color: var(--warn); border-color: var(--warn); }
+.tag.live { color: var(--good); border-color: var(--good); }
+.tag.sched { color: var(--accent2); border-color: var(--accent2); }
+.tag.rev { color: var(--accent); border-color: var(--accent); }
+.theme { color: var(--kw); margin-top: 4px; }
+.actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.actions a, .actions button {
+  font: inherit; text-decoration: none; padding: 8px 12px; border-radius: 8px;
+  border: 1px solid var(--line); background: var(--panel2); color: var(--text);
+}
+.actions a.play { background: linear-gradient(90deg, var(--accent), var(--accent2)); color: #04121f; border: 0; font-weight: 800; }
+.key { display: none; margin-top: 10px; }
+.p.open .key { display: block; }
+.round { margin: 10px 0; }
+.round b { color: var(--muted); font-weight: 400; }
+.row { display: flex; gap: 8px; padding: 4px 0; border-bottom: 1px dashed rgba(36,64,107,.6); }
+.row .n { color: var(--num); min-width: 26px; }
+.row .t { flex: 1; color: var(--str); }
+.row .v { font-weight: 800; }
+.row .s { color: var(--muted); font-size: 11px; min-width: 52px; text-align: right; }
+.review { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.review label { display: flex; gap: 8px; align-items: center; }
+textarea { width: 100%; min-height: 54px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px; font: inherit; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <a href="./">← today's puzzle</a>
+    <button class="icon" onclick="location.replace(location.pathname + '?v=' + Date.now())">↻</button>
+  </div>
+  <h1>/lab</h1>
+  <p class="comment">// every puzzle, drafts included. "test play" never touches your real stats.<br>// review checkmarks and notes are saved in this browser only.</p>
+  <div class="filters" id="filters"></div>
+  <div class="summary" id="summary"></div>
+  <div id="list"></div>
+</div>
+
+<script>
+(function () {
+  var s = document.createElement("script");
+  s.src = "puzzles.js?v=" + Date.now();
+  s.onload = boot;
+  document.body.appendChild(s);
+})();
+
+function boot() {
+  const P = window.PUZZLES || [];
+  const d = new Date();
+  const today = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  const get = (k, def) => { try { const v = localStorage.getItem(k); return v === null ? def : JSON.parse(v); } catch (e) { return def; } };
+  const set = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  const fmt = v => v.toLocaleString(undefined, { maximumFractionDigits: 2 });
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+  const status = p => p.draft ? "draft" : (p.date <= today ? "live" : "sched");
+  const reviewed = p => get("hs:lab:rev:" + p.id, false);
+
+  const filters = [
+    ["all", () => true],
+    ["drafts", p => p.draft],
+    ["live", p => !p.draft],
+    ["needs review", p => !reviewed(p)],
+    ["reviewed", p => reviewed(p)],
+    ["specials", p => !!p.theme]
+  ];
+  let current = get("hs:lab:filter", "all");
+
+  function drawFilters() {
+    const el = document.getElementById("filters");
+    el.innerHTML = "";
+    filters.forEach(([name]) => {
+      const b = document.createElement("button");
+      b.textContent = name;
+      if (name === current) b.className = "on";
+      b.onclick = () => { current = name; set("hs:lab:filter", name); render(); };
+      el.appendChild(b);
+    });
+  }
+
+  function render() {
+    drawFilters();
+    const fn = (filters.find(f => f[0] === current) || filters[0])[1];
+    const shown = P.filter(fn);
+    const nRev = P.filter(reviewed).length;
+    document.getElementById("summary").textContent =
+      "// " + P.length + " puzzles · " + P.filter(p => p.draft).length + " drafts · " + nRev + " reviewed · showing " + shown.length;
+
+    const list = document.getElementById("list");
+    list.innerHTML = "";
+    shown.forEach(p => {
+      const st = status(p);
+      const day = new Date(p.date + "T00:00").toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+      const div = document.createElement("div");
+      div.className = "p" + (p.date === today ? " today" : "");
+      const rounds = p.rounds.map((r, ri) => {
+        const sorted = r.map((it, i) => ({ ...it, shown: i })).sort((a, b) => b.value - a.value);
+        return '<div class="round"><b>// pass ' + (ri + 1) + " · " + r.length + " items</b>" +
+          sorted.map((it, i) => '<div class="row"><span class="n">[' + i + ']</span><span class="t">' + esc(it.name) +
+            '</span><span class="v">' + fmt(it.value) + '</span><span class="s">starts [' + it.shown + "]</span></div>").join("") + "</div>";
+      }).join("");
+      div.innerHTML =
+        '<div class="head"><div><span class="id">#' + p.id + '</span> <span class="comment">' + day + "</span></div><div>" +
+        '<span class="tag ' + st + '">' + ({ draft: "draft", live: "live", sched: "scheduled" })[st] + "</span>" +
+        (reviewed(p) ? '<span class="tag rev">✓ reviewed</span>' : "") + "</div></div>" +
+        (p.theme ? '<div class="theme">// ' + esc(p.theme) + "</div>" : "") +
+        '<div class="actions"><a class="play" href="./?test=' + p.id + '">▶ test play</a><button data-key>show answers</button></div>' +
+        '<div class="key">' + rounds +
+        '<div class="review"><label><input type="checkbox" data-rev> reviewed</label>' +
+        '<textarea data-notes placeholder="notes: facts to double-check, swaps, too easy/hard…"></textarea></div></div>';
+
+      div.querySelector("[data-key]").onclick = e => {
+        div.classList.toggle("open");
+        e.target.textContent = div.classList.contains("open") ? "hide answers" : "show answers";
+      };
+      const cb = div.querySelector("[data-rev]");
+      cb.checked = reviewed(p);
+      cb.onchange = () => { set("hs:lab:rev:" + p.id, cb.checked); render(); };
+      const notes = div.querySelector("[data-notes]");
+      notes.value = get("hs:lab:notes:" + p.id, "");
+      notes.oninput = () => set("hs:lab:notes:" + p.id, notes.value);
+      list.appendChild(div);
+    });
+  }
+  render();
+}
+</script>
+</body>
+</html>
