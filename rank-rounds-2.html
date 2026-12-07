@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rank It Rounds 2</title>
+<style>
+  .chips a, .chips span { display: inline-block; border: 1px solid #000; border-radius: 12px; padding: 4px 10px; margin: 0 4px 4px 0; text-decoration: none; color: #000; }
+  .chips span { background: #000; color: #fff; }
+  #list { border: 1px solid #000; padding: 4px; }
+  .item, .placeholder { border: 1px solid #000; padding: 8px; margin: 4px 0; }
+  .item { background: #fff; touch-action: none; user-select: none; cursor: grab; }
+  .item.dragging { position: fixed; z-index: 10; pointer-events: none; }
+  .placeholder { border-style: dashed; }
+</style>
+</head>
+<body>
+<nav class="chips"><a href="index.html">Balance</a><a href="rank.html">Rank It</a><a href="rank-rounds.html">Rank It Rounds</a><span>Rank It Rounds 2</span></nav>
+<h1>Rank It</h1>
+<p id="roundLabel"></p>
+<p>Drag to put these in order by their number, highest at the top.</p>
+
+<p>Highest</p>
+<div id="list"></div>
+<p>Lowest</p>
+
+<p><button id="submit">Submit</button> <button id="next" hidden>Next round</button></p>
+
+<div id="result"></div>
+
+<script>
+// Each round is shown in a fixed scrambled order so everyone gets the same start.
+const rounds = [
+  [
+    { name: "Points on the maple leaf on Canada's flag", value: 11 },
+    { name: "Black keys on a standard piano", value: 36 },
+    { name: "Eyes on a honeybee", value: 5 }
+  ],
+  [
+    { name: "Freezing point of water in °F", value: 32 },
+    { name: "Maximum break in snooker", value: 147 },
+    { name: "Blocks in a Jenga set", value: 54 },
+    { name: "Dalmatians in the Disney film's title", value: 101 }
+  ],
+  [
+    { name: "Pokémon types", value: 18 },
+    { name: "Intersections on a standard Go board", value: 361 },
+    { name: "Stars on Australia's flag", value: 6 },
+    { name: "Highest possible checkout in darts", value: 170 },
+    { name: "Letters in the Greek alphabet", value: 24 }
+  ],
+  [
+    { name: "Sides on a stop sign", value: 8 },
+    { name: "Perfect score in ten-pin bowling", value: 300 },
+    { name: "Bones in one human middle ear", value: 3 },
+    { name: "Syllables in a traditional haiku", value: 17 },
+    { name: "Hours in a fortnight", value: 336 },
+    { name: "Pins in ten-pin bowling", value: 10 }
+  ]
+];
+
+const list = document.getElementById("list");
+const submit = document.getElementById("submit");
+const next = document.getElementById("next");
+const result = document.getElementById("result");
+
+let roundIndex = 0;
+let done = false;
+const scores = [];
+
+function loadRound() {
+  done = false;
+  list.innerHTML = "";
+  result.innerHTML = "";
+  submit.disabled = false;
+  next.hidden = true;
+  document.getElementById("roundLabel").textContent =
+    "Round " + (roundIndex + 1) + " of " + rounds.length;
+
+  rounds[roundIndex].forEach((item, i) => {
+    const el = document.createElement("div");
+    el.className = "item";
+    el.textContent = item.name;
+    el.dataset.index = i;
+    el.addEventListener("pointerdown", startDrag);
+    list.appendChild(el);
+  });
+}
+
+function startDrag(e) {
+  if (done) return;
+  const el = e.currentTarget;
+  const rect = el.getBoundingClientRect();
+  const offsetX = e.clientX - rect.left;
+  const offsetY = e.clientY - rect.top;
+
+  const placeholder = document.createElement("div");
+  placeholder.className = "placeholder";
+  placeholder.style.height = (rect.height - 18) + "px";
+  list.insertBefore(placeholder, el);
+
+  el.style.width = rect.width + "px";
+  el.classList.add("dragging");
+  move(e);
+
+  function move(ev) {
+    el.style.left = (ev.clientX - offsetX) + "px";
+    el.style.top = (ev.clientY - offsetY) + "px";
+    const others = [...list.querySelectorAll(".item:not(.dragging)")];
+    const after = others.find(o => {
+      const r = o.getBoundingClientRect();
+      return ev.clientY < r.top + r.height / 2;
+    });
+    if (after) list.insertBefore(placeholder, after);
+    else list.appendChild(placeholder);
+  }
+
+  function end() {
+    document.removeEventListener("pointermove", move);
+    document.removeEventListener("pointerup", end);
+    document.removeEventListener("pointercancel", end);
+    el.classList.remove("dragging");
+    el.style.left = el.style.top = el.style.width = "";
+    list.replaceChild(el, placeholder);
+  }
+
+  document.addEventListener("pointermove", move);
+  document.addEventListener("pointerup", end);
+  document.addEventListener("pointercancel", end);
+}
+
+submit.onclick = () => {
+  done = true;
+  submit.disabled = true;
+
+  const items = rounds[roundIndex];
+  const correct = [...items].sort((a, b) => b.value - a.value);
+  let right = 0;
+
+  [...list.querySelectorAll(".item")].forEach((el, pos) => {
+    const item = items[el.dataset.index];
+    const ok = correct[pos] === item;
+    if (ok) right++;
+    el.textContent = (ok ? "✓ " : "✗ ") + item.name + " (" + item.value + ")";
+    el.style.cursor = "default";
+  });
+
+  scores.push(right);
+  let html = "<p>" + right + " of " + items.length + " in the right spot.</p>";
+
+  if (roundIndex < rounds.length - 1) {
+    next.hidden = false;
+  } else {
+    const total = scores.reduce((a, b) => a + b, 0);
+    const max = rounds.reduce((a, r) => a + r.length, 0);
+    html += "<h2>Final score: " + total + " / " + max + "</h2><ul>" +
+      scores.map((s, i) => "<li>Round " + (i + 1) + ": " + s + " / " + rounds[i].length + "</li>").join("") +
+      "</ul>";
+  }
+  result.innerHTML = html;
+};
+
+next.onclick = () => {
+  roundIndex++;
+  loadRound();
+};
+
+loadRound();
+</script>
+</body>
+</html>
