@@ -100,6 +100,11 @@ function boot() {
     ["reviewed", p => reviewed(p)],
     ["specials", p => !!p.theme]
   ];
+  // one filter per month present in the puzzle list
+  [...new Set(P.map(p => p.date.slice(0, 7)))].forEach(m => {
+    const label = new Date(m + "-01T00:00").toLocaleDateString(undefined, { month: "short", year: "numeric" }).toLowerCase();
+    filters.push([label, p => p.date.startsWith(m)]);
+  });
   let current = get("hs:lab:filter", "all");
 
   function drawFilters() {
