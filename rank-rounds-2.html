@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Rank It Rounds 2</title>
+<title>Human Sort</title>
 <link rel="stylesheet" href="theme.css">
 <style>
   #list { border: 1px solid var(--line); padding: 4px; }
@@ -14,16 +14,17 @@
 </style>
 </head>
 <body>
-<nav class="chips"><a href="index.html">Balance</a><a href="rank.html">Rank It</a><a href="rank-rounds.html">Rank It Rounds</a><span>Rank It Rounds 2</span><button onclick="location.replace(location.pathname + '?v=' + Date.now())">↻ Refresh</button></nav>
-<h1>Rank It</h1>
-<p id="roundLabel"></p>
-<p>Drag to put these in order by their number, highest at the top.</p>
+<header class="topbar"><details class="menu"><summary>☰ files</summary><nav><a href="index.html">index.html — balance</a><a href="rank.html">rank.html — v1</a><a href="rank-rounds.html">rank-rounds.html</a><span>rank-rounds-2.html</span></nav></details><button onclick="location.replace(location.pathname + '?v=' + Date.now())">↻ refresh</button></header>
+<h1>Human Sort</h1>
+<p class="comment">// a sorting algorithm that runs on you. O(?)</p>
+<p id="roundLabel" class="comment"></p>
+<p class="comment">// drag to sort by each item's number, descending</p>
 
-<p>Highest</p>
+<p><span class="kw">const</span> arr = [ <span class="comment">// max</span></p>
 <div id="list"></div>
-<p>Lowest</p>
+<p>]; <span class="comment">// min</span></p>
 
-<p><button id="submit">Submit</button> <button id="next" hidden>Next round</button></p>
+<p><button id="submit">run()</button> <button id="next" hidden>next()</button></p>
 
 <div id="result"></div>
 
@@ -74,7 +75,7 @@ function loadRound() {
   submit.disabled = false;
   next.hidden = true;
   document.getElementById("roundLabel").textContent =
-    "Round " + (roundIndex + 1) + " of " + rounds.length;
+    "// pass " + (roundIndex + 1) + " of " + rounds.length;
 
   rounds[roundIndex].forEach((item, i) => {
     const el = document.createElement("div");
@@ -145,15 +146,15 @@ submit.onclick = () => {
   });
 
   scores.push(right);
-  let html = "<p>" + right + " of " + items.length + " in the right spot.</p>";
+  let html = "<p class=\"comment\">// " + right + "/" + items.length + " elements in the correct position</p>";
 
   if (roundIndex < rounds.length - 1) {
     next.hidden = false;
   } else {
     const total = scores.reduce((a, b) => a + b, 0);
     const max = rounds.reduce((a, r) => a + r.length, 0);
-    html += "<h2>Final score: " + total + " / " + max + "</h2><ul>" +
-      scores.map((s, i) => "<li>Round " + (i + 1) + ": " + s + " / " + rounds[i].length + "</li>").join("") +
+    html += "<h2><span class=\"kw\">return</span> " + total + " / " + max + ";</h2><ul>" +
+      scores.map((s, i) => "<li>pass " + (i + 1) + ": " + s + " / " + rounds[i].length + "</li>").join("") +
       "</ul>";
   }
   result.innerHTML = html;

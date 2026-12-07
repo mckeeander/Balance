@@ -4,14 +4,20 @@
   --text: #dce6f5;
   --line: #4d6fa3;
   --accent: #8fb3ea;
+  --kw: #c792ea;
+  --str: #c3e88d;
+  --num: #f78c6c;
+  --comment: #6f8cb8;
 }
 body {
   background: var(--bg);
   color: var(--text);
-  font-family: system-ui, sans-serif;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 15px;
   margin: 0;
-  padding: calc(env(safe-area-inset-top) + 40px) 16px 24px;
+  padding: calc(env(safe-area-inset-top) + 16px) 16px 24px;
 }
+h1 { font-size: 26px; margin: 12px 0 4px; }
 button {
   background: var(--card);
   color: var(--text);
@@ -21,15 +27,23 @@ button {
   font: inherit;
 }
 button:disabled { opacity: 0.5; }
-.chips a, .chips span, .chips button {
-  display: inline-block;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 4px 10px;
-  margin: 0 4px 6px 0;
-  text-decoration: none;
-  color: var(--text);
-  background: transparent;
-  font-size: 14px;
-}
-.chips span { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+.comment { color: var(--comment); }
+.kw { color: var(--kw); }
+.str { color: var(--str); }
+
+/* top bar: menu on the left, refresh always visible on the right */
+.topbar { display: flex; justify-content: space-between; align-items: flex-start; margin-top: 24px; }
+.menu summary { list-style: none; cursor: pointer; border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; }
+.menu summary::-webkit-details-marker { display: none; }
+.menu nav { position: absolute; z-index: 20; margin-top: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 4px 0; }
+.menu nav a, .menu nav span { display: block; padding: 8px 14px; color: var(--text); text-decoration: none; }
+.menu nav span { color: var(--accent); }
+.menu nav span::before { content: "> "; }
+
+/* array-style list with indices */
+#list { counter-reset: idx; }
+#list .item:not(.dragging), #list .placeholder { counter-increment: idx; }
+#list .item::before { content: "[" counter(idx, decimal) "] "; color: var(--num); }
+#list .placeholder::before { content: "[" counter(idx, decimal) "]"; color: var(--num); opacity: 0.5; }
+#list .item.dragging::before { content: "[?] "; }
+#list .item { color: var(--str); }

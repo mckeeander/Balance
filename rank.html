@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Rank It</title>
+<title>Human Sort</title>
 <link rel="stylesheet" href="theme.css">
 <style>
   #list { border: 1px solid var(--line); padding: 4px; }
@@ -14,15 +14,16 @@
 </style>
 </head>
 <body>
-<nav class="chips"><a href="index.html">Balance</a><span>Rank It</span><a href="rank-rounds.html">Rank It Rounds</a><a href="rank-rounds-2.html">Rank It Rounds 2</a><button onclick="location.replace(location.pathname + '?v=' + Date.now())">↻ Refresh</button></nav>
-<h1>Rank It</h1>
-<p>Drag to put these in order by their number, highest at the top.</p>
+<header class="topbar"><details class="menu"><summary>☰ files</summary><nav><a href="index.html">index.html — balance</a><span>rank.html — v1</span><a href="rank-rounds.html">rank-rounds.html</a><a href="rank-rounds-2.html">rank-rounds-2.html</a></nav></details><button onclick="location.replace(location.pathname + '?v=' + Date.now())">↻ refresh</button></header>
+<h1>Human Sort</h1>
+<p class="comment">// a sorting algorithm that runs on you. O(?)</p>
+<p class="comment">// drag to sort by each item's number, descending</p>
 
-<p>Highest</p>
+<p><span class="kw">const</span> arr = [ <span class="comment">// max</span></p>
 <div id="list"></div>
-<p>Lowest</p>
+<p>]; <span class="comment">// min</span></p>
 
-<p><button id="submit">Submit</button></p>
+<p><button id="submit">run()</button></p>
 
 <div id="result"></div>
 
@@ -108,8 +109,8 @@ document.getElementById("submit").onclick = () => {
   });
 
   document.getElementById("result").innerHTML =
-    "<p>" + right + " of " + items.length + " in the right spot.</p>" +
-    "<p>Correct order:</p><ol>" +
+    "<p class=\"comment\">// " + right + "/" + items.length + " elements in the correct position</p>" +
+    "<p class=\"comment\">// expected output:</p><ol start=\"0\">" +
     correct.map(item => "<li>" + item.name + " (" + item.value + ")</li>").join("") +
     "</ol>";
 };
